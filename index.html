@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chef Pro Mobile</title>
+    <style>
+        :root {
+            --bg-body: #000;
+            --bg-card: #1c1c1e;
+            --txt: #fff;
+            --accent: #ff9f0a; /* Naranja estilo iOS */
+            --input-bg: #2c2c2e;
+            --btn-gray: #3a3a3c;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--txt);
+            font-family: -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 375px;
+            background: var(--bg-card);
+            border-radius: 40px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        h1 { font-size: 28px; margin-bottom: 20px; color: var(--accent); }
+        h2 { font-size: 18px; color: #a5a5a5; margin-top: 20px; }
+
+        .seccion { margin-bottom: 25px; }
+
+        /* Estilo de Inputs tipo iOS */
+        input, textarea {
+            width: 100%;
+            background: var(--input-bg);
+            border: none;
+            border-radius: 12px;
+            padding: 12px;
+            color: white;
+            font-size: 16px;
+            margin-bottom: 10px;
+            box-sizing: border-box;
+        }
+
+        /* Botones con efecto de escala */
+        .btn-principal {
+            background: var(--accent);
+            color: black;
+            border: none;
+            width: 100%;
+            padding: 15px;
+            border-radius: 15px;
+            font-weight: bold;
+            font-size: 17px;
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+
+        .btn-principal:active { transform: scale(0.96); filter: brightness(0.9); }
+
+        .resultado-box {
+            background: #2c2c2e;
+            padding: 15px;
+            border-radius: 15px;
+            margin-top: 15px;
+            border-left: 4px solid var(--accent);
+        }
+
+        .item-lista {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #3a3a3c;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h1>Chef Pro 🍳</h1>
+
+    <div class="seccion">
+        <h2>🛒 Cargar Insumo</h2>
+        <input type="text" id="insumoNom" placeholder="Ej: Harina">
+        <div style="display: flex; gap: 10px;">
+            <input type="number" id="insumoPre" placeholder="Precio $">
+            <input type="number" id="insumoCan" placeholder="Gramos/ml">
+        </div>
+        <button class="btn-principal" onclick="guardarInsumo()">Guardar Precio</button>
+    </div>
+
+    <hr style="border: 0.5px solid #333;">
+
+    <div class="seccion">
+        <h2>⚖️ Modificar Receta</h2>
+        <textarea id="recetaArea" rows="4" placeholder="harina, 500, g&#10;huevo, 2, u"></textarea>
+
+        <div style="display: flex; gap: 10px;">
+            <input type="number" id="rindeOri" placeholder="Rinde: 40">
+            <input type="number" id="rindeDes" placeholder="Quiero: 20">
+        </div>
+
+        <button class="btn-principal" style="background: #34c759;" onclick="calcularReceta()">Calcular y Escalar</button>
+    </div>
+
+    <div id="areaResultados" style="display:none;">
+        <h2>📋 Receta Escalada</h2>
+        <div class="resultado-box" id="listaIngredientes"></div>
+        <div class="resultado-box" style="background: var(--accent); color: black;">
+            <b id="totalCosto"></b>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Usamos localStorage para que los datos no se borren al cerrar el navegador
+    let inventario = JSON.parse(localStorage.getItem('recetario_precios')) || {};
+
+    function guardarInsumo() {
+        const nom = document.getElementById('insumoNom').value.toLowerCase().trim();
+        const pre = parseFloat(document.getElementById('insumoPre').value);
+        const can = parseFloat(document.getElementById('insumoCan').value);
+
+        if (nom && pre && can) {
+            inventario[nom] = pre / can; // Costo por unidad
+            localStorage.setItem('recetario_precios', JSON.stringify(inventario));
+            alert("✅ " + nom + " guardado.");
+            document.getElementById('insumoNom').value = "";
+            document.getElementById('insumoPre').value = "";
+            document.getElementById('insumoCan').value = "";
+        }
+    }
+
+    function calcularReceta() {
+        const texto = document.getElementById('recetaArea').value.trim();
+        const rBase = parseFloat(document.getElementById('rindeOri').value);
+        const rDeseo = parseFloat(document.getElementById('rindeDes').value);
+
+        if (!texto || !rBase || !rDeseo) return alert("Completa los datos");
+
+        const factor = rDeseo / rBase; // Factor de escala
+        const lineas = texto.split('\n');
+        let htmlReceta = "";
+        let costoTotal = 0;
+
+        lineas.forEach(linea => {
+            const partes = linea.split(',');
+            if (partes.length === 3) {
+                const nombre = partes[0].toLowerCase().trim();
+                const cant = parseFloat(partes[1]);
+                const unidad = partes[2].trim();
+
+                const nuevaCant = cant * factor;
+                const costoUnitario = inventario[nombre] || 0;
+                const subtotal = nuevaCant * costoUnitario;
+                costoTotal += subtotal;
+
+                htmlReceta += `
+                    <div class="item-lista">
+                        <span>${nuevaCant.toFixed(1)} ${unidad} ${nombre}</span>
+                        <span>$${subtotal.toFixed(2)}</span>
+                    </div>`;
+            }
+        });
+
+        document.getElementById('listaIngredientes').innerHTML = htmlReceta;
+        document.getElementById('totalCosto').innerText = "COSTO TOTAL: $" + costoTotal.toFixed(2);
+        document.getElementById('areaResultados').style.display = "block";
+    }
+</script>
+
+</body>
+</html>
